@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 class AppPreferences(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(PreferenceManager.getDefaultSharedPreferences(context.applicationContext))
@@ -25,6 +26,7 @@ class AppPreferences(private val prefs: SharedPreferences) {
         private const val KEY_WATCH_HISTORY = "watch_history"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
         private const val KEY_MARKED_PROGRAMS = "marked_programs"
+        private const val KEY_LIMEHD_SESSION = "limehd_session_id"
         private const val DEFAULT_LIMEHD_REGION = 0
         const val DEFAULT_MOSCOW_OFFSET = 3
     }
@@ -135,6 +137,17 @@ class AppPreferences(private val prefs: SharedPreferences) {
         get() = MarkedProgramsCodec.decode(prefs.getString(KEY_MARKED_PROGRAMS, null))
         set(value) {
             prefs.edit { putString(KEY_MARKED_PROGRAMS, MarkedProgramsCodec.encode(value)) }
+        }
+
+    /**
+     * ID сессии LimeHD: ОДИН на установку. Сервер привязывает выданные ссылки к
+     * сессии и отвечает «сессия должна быть уникальной» на запросы с другим
+     * X-Session-ID (а клиентов в приложении несколько: репозиторий, EPG, плеер).
+     */
+    val limehdSessionId: String
+        get() {
+            prefs.getString(KEY_LIMEHD_SESSION, null)?.let { return it }
+            return UUID.randomUUID().toString().also { prefs.edit { putString(KEY_LIMEHD_SESSION, it) } }
         }
 
     fun programTimezoneOffset(): Int {

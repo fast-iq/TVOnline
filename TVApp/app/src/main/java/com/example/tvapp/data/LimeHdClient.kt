@@ -18,7 +18,10 @@ open class LimeHdClient(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = AppPreferences(appContext)
-    private val sessionUuid = UUID.randomUUID().toString()
+
+    // Общая на всю установку сессия: ссылки из плейлиста сервер выдаёт под конкретный
+    // X-Session-ID, и плеер обязан гонять HLS с тем же id, что и репозиторий каналов.
+    private val sessionUuid get() = prefs.limehdSessionId
     private var cachedPublicKey: String? = null
     private var cachedTimeOffset: Long = 0L
     private var cachedRegions: List<LimeHdRegion>? = null
@@ -129,6 +132,7 @@ open class LimeHdClient(context: Context) {
     private fun apiHeaders(): Map<String, String> = mapOf(
         "User-Agent" to userAgent,
         "X-LHD-Agent" to userAgent,
+        "X-Session-ID" to sessionUuid,
         "Accept" to "application/json",
         "Accept-Encoding" to "identity"
     )
