@@ -86,6 +86,12 @@
     <string name="epg_program_text">%1$s %2$s</string>
     <string name="time_range">%1$s – %2$s</string>
     <string name="epg_program_finished">Передача уже закончилась</string>
+    <string name="epg_archive_unavailable">Просмотр завершённых передач недоступен: у канала нет архива</string>
+    <string name="epg_archive_expired">Программа за пределами глубины архива канала</string>
+    <string name="player_menu_title">Меню</string>
+    <string name="menu_switch_source">Сменить источник</string>
+    <string name="menu_pip">Картинка в картинке</string>
+    <string name="menu_sleep_timer">Таймер сна</string>
     <string name="epg_watch_live">Прямой эфир</string>
     <string name="epg_watch_from_start">Смотреть сначала</string>
     <string name="epg_marked_title">Отмеченные передачи</string>
