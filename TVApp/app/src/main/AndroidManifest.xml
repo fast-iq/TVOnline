@@ -98,7 +98,7 @@
             android:screenOrientation="landscape"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|locale|layoutDirection|uiMode|density"
             android:theme="@style/Theme.TVApp.Black" />
 
         <activity
