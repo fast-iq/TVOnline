@@ -315,7 +315,7 @@ class PlayerActivity : BaseActivity() {
             true
         }
         KeyEvent.KEYCODE_MENU, 0x52c1 -> {
-            showSourceSwitchDialog()
+            showPlayerMenu()
             true
         }
         KeyEvent.KEYCODE_INFO -> {
@@ -528,6 +528,34 @@ class PlayerActivity : BaseActivity() {
         if (started) {
             Toast.makeText(this, getString(R.string.sleep_timer_set, minutes), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** Пункты доступны? PiP — только при поддержке системы и активном канале. */
+    internal fun playerMenuOptions(pipAvailable: Boolean): List<Int> {
+        val options = mutableListOf(R.string.menu_switch_source)
+        if (pipAvailable) options.add(R.string.menu_pip)
+        options.add(R.string.menu_sleep_timer)
+        return options
+    }
+
+    private fun pipAvailable(): Boolean = !isInPictureInPictureMode &&
+        currentChannel != null &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** MENU: общий список действий — источник, картинка-в-картинке, таймер сна. */
+    private fun showPlayerMenu() {
+        val options = playerMenuOptions(pipAvailable())
+        val labels = options.map { getString(it) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.player_menu_title)
+            .setItems(labels) { _, which ->
+                when (options[which]) {
+                    R.string.menu_switch_source -> showSourceSwitchDialog()
+                    R.string.menu_pip -> userLeaveHint()
+                    else -> showSleepTimerDialog()
+                }
+            }
+            .show()
     }
 
     private fun showSourceSwitchDialog() {

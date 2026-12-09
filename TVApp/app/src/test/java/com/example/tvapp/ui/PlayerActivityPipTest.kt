@@ -2,8 +2,10 @@ package com.example.tvapp.ui
 
 import android.content.pm.PackageManager
 import android.view.KeyEvent
+import com.example.tvapp.R
 import com.example.tvapp.data.LimeHdClient
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -37,6 +39,19 @@ class PlayerActivityPipTest {
 
     /** onCreate не вызываем: живая инициализация ExoPlayer здесь не нужна. */
     private fun activity(): PlayerActivity = Robolectric.buildActivity(PlayerActivity::class.java).get()
+
+    @Test
+    fun playerMenuOffersPipOnlyWhenAvailable() {
+        val activity = activity()
+        assertEquals(
+            listOf(R.string.menu_switch_source, R.string.menu_pip, R.string.menu_sleep_timer),
+            activity.playerMenuOptions(pipAvailable = true)
+        )
+        assertEquals(
+            listOf(R.string.menu_switch_source, R.string.menu_sleep_timer),
+            activity.playerMenuOptions(pipAvailable = false)
+        )
+    }
 
     @Test
     fun pipBlocksInvisibleUiKeysOnlyInPip() {
