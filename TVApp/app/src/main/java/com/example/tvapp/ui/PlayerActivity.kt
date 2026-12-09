@@ -4,6 +4,7 @@ import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.media.AudioManager
 import android.os.Bundle
 import android.util.Log
 import android.util.Rational
@@ -74,6 +75,11 @@ class PlayerActivity : BaseActivity() {
     private lateinit var programOverlay: LinearLayout
     private lateinit var programNowText: TextView
     private lateinit var programNextText: TextView
+    private lateinit var volumePill: android.widget.LinearLayout
+    private lateinit var volumeLabel: android.widget.TextView
+    private lateinit var volumeBar: android.widget.ProgressBar
+    private val audioManager: AudioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+    private var volumeHideJob: Job? = null
     private lateinit var favoriteIndicator: ImageView
 
     private val scope = CoroutineScope(Dispatchers.Main + Job())
@@ -118,6 +124,9 @@ class PlayerActivity : BaseActivity() {
             programOverlay = findViewById(R.id.programOverlay)
             programNowText = findViewById(R.id.programNowText)
             programNextText = findViewById(R.id.programNextText)
+            volumePill = findViewById(R.id.volumePill)
+            volumeLabel = findViewById(R.id.volumeLabel)
+            volumeBar = findViewById(R.id.volumeBar)
             favoriteIndicator = findViewById(R.id.favoriteIndicator)
 
             numberInput = NumberInputController(this, findViewById(R.id.numberOverlay)) { channel ->
@@ -323,11 +332,19 @@ class PlayerActivity : BaseActivity() {
             true
         }
         KeyEvent.KEYCODE_DPAD_DOWN -> {
-            onTimeshiftKey()
+            adjustVolume(raise = false)
             true
         }
         KeyEvent.KEYCODE_DPAD_UP -> {
-            showAudioTrackDialog()
+            adjustVolume(raise = true)
+            true
+        }
+        KeyEvent.KEYCODE_VOLUME_UP -> {
+            adjustVolume(raise = true)
+            true
+        }
+        KeyEvent.KEYCODE_VOLUME_DOWN -> {
+            adjustVolume(raise = false)
             true
         }
         KeyEvent.KEYCODE_CAPTIONS -> {
@@ -532,7 +549,7 @@ class PlayerActivity : BaseActivity() {
 
     /** Пункты доступны? PiP — только при поддержке системы и активном канале. */
     internal fun playerMenuOptions(pipAvailable: Boolean): List<Int> {
-        val options = mutableListOf(R.string.menu_switch_source)
+        val options = mutableListOf(R.string.menu_switch_source, R.string.menu_audio_tracks, R.string.menu_timeshift)
         if (pipAvailable) options.add(R.string.menu_pip)
         options.add(R.string.menu_sleep_timer)
         return options
@@ -551,6 +568,8 @@ class PlayerActivity : BaseActivity() {
             .setItems(labels) { _, which ->
                 when (options[which]) {
                     R.string.menu_switch_source -> showSourceSwitchDialog()
+                    R.string.menu_audio_tracks -> showAudioTrackDialog()
+                    R.string.menu_timeshift -> onTimeshiftKey()
                     R.string.menu_pip -> userLeaveHint()
                     else -> showSleepTimerDialog()
                 }
@@ -644,6 +663,32 @@ class PlayerActivity : BaseActivity() {
         programOverlay.visibility = View.VISIBLE
         updateFavoriteIndicator(channel)
         scheduleOverlayHide()
+    }
+
+    /**
+     * Громкость: DPAD_UP/DOWN (как на ТВ-пульте) и клавиши VOLUME_* — системный
+     * регулятор на некоторых приставках молчит, поэтому крутим STREAM_MUSIC сами
+     * и показываем свой индикатор.
+     */
+    internal fun adjustVolume(raise: Boolean) {
+        audioManager.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+            0
+        )
+        if (this::volumePill.isInitialized) {
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val value = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            volumeBar.max = max
+            volumeBar.progress = value
+            volumeLabel.text = getString(R.string.volume_label)
+            volumePill.visibility = View.VISIBLE
+            volumeHideJob?.cancel()
+            volumeHideJob = scope.launch {
+                delay(OVERLAY_VISIBLE_MS)
+                volumePill.visibility = View.GONE
+            }
+        }
     }
 
     private fun scheduleOverlayHide() {

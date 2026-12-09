@@ -1,6 +1,7 @@
 package com.example.tvapp.ui
 
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.view.KeyEvent
 import com.example.tvapp.R
 import com.example.tvapp.data.LimeHdClient
@@ -44,13 +45,36 @@ class PlayerActivityPipTest {
     fun playerMenuOffersPipOnlyWhenAvailable() {
         val activity = activity()
         assertEquals(
-            listOf(R.string.menu_switch_source, R.string.menu_pip, R.string.menu_sleep_timer),
+            listOf(
+                R.string.menu_switch_source,
+                R.string.menu_audio_tracks,
+                R.string.menu_timeshift,
+                R.string.menu_pip,
+                R.string.menu_sleep_timer
+            ),
             activity.playerMenuOptions(pipAvailable = true)
         )
         assertEquals(
-            listOf(R.string.menu_switch_source, R.string.menu_sleep_timer),
+            listOf(
+                R.string.menu_switch_source,
+                R.string.menu_audio_tracks,
+                R.string.menu_timeshift,
+                R.string.menu_sleep_timer
+            ),
             activity.playerMenuOptions(pipAvailable = false)
         )
+    }
+
+    @Test
+    fun volumeKeysAndArrowsAdjustMusicStream() {
+        val activity = activity()
+        val audio = activity.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
+
+        activity.onKeyDown(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP, 0))
+        assertEquals(6, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        activity.onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
     }
 
     @Test

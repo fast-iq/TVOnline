@@ -91,6 +91,9 @@
     <string name="player_menu_title">Меню</string>
     <string name="menu_switch_source">Сменить источник</string>
     <string name="menu_pip">Картинка в картинке</string>
+    <string name="menu_audio_tracks">Аудиодорожки</string>
+    <string name="menu_timeshift">Смотреть с момента эфира</string>
+    <string name="volume_label">Громкость</string>
     <string name="menu_sleep_timer">Таймер сна</string>
     <string name="epg_watch_live">Прямой эфир</string>
     <string name="epg_watch_from_start">Смотреть сначала</string>

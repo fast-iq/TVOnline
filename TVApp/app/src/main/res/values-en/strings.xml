@@ -88,6 +88,9 @@
     <string name="player_menu_title">Menu</string>
     <string name="menu_switch_source">Switch source</string>
     <string name="menu_pip">Picture-in-picture</string>
+    <string name="menu_audio_tracks">Audio tracks</string>
+    <string name="menu_timeshift">Watch from (time-shift)</string>
+    <string name="volume_label">Volume</string>
     <string name="menu_sleep_timer">Sleep timer</string>
     <string name="epg_watch_live">Live</string>
     <string name="epg_watch_from_start">Watch from the start</string>
