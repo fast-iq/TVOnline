@@ -192,10 +192,21 @@ class EpgRowAdapter(
 class EpgLabelAdapter(private val rowHeight: Int) : RecyclerView.Adapter<EpgLabelAdapter.LabelHolder>() {
 
     private var channels: List<Channel> = emptyList()
+    private var cursorChannelId: String? = null
 
     fun setChannels(channels: List<Channel>) {
         this.channels = channels
         notifyDataSetChanged()
+    }
+
+    /** Подсветка строки имени канала, на котором стоит курсор расписания. */
+    fun setCursorChannel(channelId: String?) {
+        val old = cursorChannelId
+        if (old == channelId) return
+        cursorChannelId = channelId
+        listOf(old, channelId).filterNotNull().forEach { id ->
+            channels.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let(::notifyItemChanged)
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LabelHolder {
@@ -212,7 +223,14 @@ class EpgLabelAdapter(private val rowHeight: Int) : RecyclerView.Adapter<EpgLabe
     }
 
     override fun onBindViewHolder(holder: LabelHolder, position: Int) {
-        (holder.itemView as TextView).text = channels[position].name
+        val text = holder.itemView as TextView
+        val channel = channels[position]
+        text.text = channel.name
+        val focused = channel.id == cursorChannelId
+        text.setTypeface(if (focused) android.graphics.Typeface.DEFAULT_BOLD else null)
+        text.setTextColor(
+            text.context.themeColor(if (focused) R.attr.tvSelected else R.attr.tvTextPrimary)
+        )
     }
 
     override fun getItemCount(): Int = channels.size

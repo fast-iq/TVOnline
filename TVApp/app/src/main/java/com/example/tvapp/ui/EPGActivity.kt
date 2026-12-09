@@ -389,6 +389,7 @@ class EPGActivity : BaseActivity() {
         cursorChannel = channel
         cursorProgram = program
         rowAdapter.setCursor(EpgRowAdapter.keyOf(channel.id, program))
+        labelAdapter.setCursorChannel(channel.id)
         ensureCursorVisible()
         scrollRowIntoView(channel)
     }
@@ -430,7 +431,12 @@ class EPGActivity : BaseActivity() {
         when {
             program.endTime <= now -> {
                 if (!openArchivedPlayer(channel, program)) {
-                    Toast.makeText(this, R.string.epg_program_finished, Toast.LENGTH_SHORT).show()
+                    val reason = if (ArchivePlayback.hasArchive(channel)) {
+                        R.string.epg_archive_expired
+                    } else {
+                        R.string.epg_archive_unavailable
+                    }
+                    Toast.makeText(this, reason, Toast.LENGTH_SHORT).show()
                 }
             }
             program.startTime <= now -> {
