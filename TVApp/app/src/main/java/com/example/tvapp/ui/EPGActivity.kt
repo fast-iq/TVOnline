@@ -3,6 +3,7 @@ package com.example.tvapp.ui
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.TextView
@@ -89,8 +90,14 @@ class EPGActivity : BaseActivity() {
         timeScaleContainer = findViewById(R.id.timeScaleContainer)
         labelsList = findViewById(R.id.epgLabelsList)
         rowsList = findViewById(R.id.epgRowsList)
-        timeScaleScroll = findViewById(R.id.timeScaleScroll)
+        // Контейнеры не должны перехватывать D-pad: иначе HorizontalScrollView съедает
+        // влево/вправо (прокрутка вместо курсора) и RecyclerView — вверх/вниз.
         epgHorizontalScroll = findViewById(R.id.epgHorizontalScroll)
+        for (v in listOf<ViewGroup>(labelsList, rowsList, epgHorizontalScroll)) {
+            v.isFocusable = false
+            v.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        timeScaleScroll = findViewById(R.id.timeScaleScroll)
 
         setupScrollSync()
         updateCurrentTimeDisplay()
