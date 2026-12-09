@@ -28,14 +28,14 @@ open class LimeHdClient(context: Context) {
     private var currentRegionCode: Int? = null
 
     private val userAgent: String by lazy { LimeHdAuth.userAgent(deviceId()) }
-    private val playerHeaders: Map<String, String> by lazy {
-        mapOf(
-            "User-Agent" to userAgent,
-            "X-LHD-Agent" to userAgent,
-            "X-Session-ID" to sessionUuid,
-            "Accept-Encoding" to "identity"
-        )
-    }
+
+    // КЭШИРОВАТЬ НЕЛЬЗЯ: после ротации сессии заголовки плеера обязаны быть свежими.
+    private fun playerHeaders(): Map<String, String> = mapOf(
+        "User-Agent" to userAgent,
+        "X-LHD-Agent" to userAgent,
+        "X-Session-ID" to sessionUuid,
+        "Accept-Encoding" to "identity"
+    )
 
     companion object {
         private const val TAG = "LimeHdClient"
@@ -57,8 +57,14 @@ open class LimeHdClient(context: Context) {
             val url = baseUrl +
                 "api/v4/playlist?tz=$tz&region=$region&limit=0&epg=1&epgcnt=4&epg_limit=4" +
                 "&installts=$INSTALL_TS&needCategories=0&drm=0"
-            val payload = createPayload()
-            val rawResponse = httpPostForm(url, "payload=" + URLEncoder.encode(payload, "UTF-8"))
+            var rawResponse = httpPostForm(url, "payload=" + URLEncoder.encode(createPayload(), "UTF-8"))
+            if (isSessionConflict(rawResponse)) {
+                // Сервер считает нашу сессию занятой (переустановка/пересоздание
+                // активности во время живой сессии) — берём новый id и пробуем ещё раз.
+                Log.w(TAG, "playlist rejected: session not unique, rotating session id")
+                prefs.rotateLimehdSession()
+                rawResponse = httpPostForm(url, "payload=" + URLEncoder.encode(createPayload(), "UTF-8"))
+            }
             val body = JSONObject(rawResponse ?: return emptyList())
             val channelsArray = body.optJSONArray("channels") ?: return emptyList()
             LimeHdParser.parseChannels(channelsArray)
@@ -109,7 +115,7 @@ open class LimeHdClient(context: Context) {
 
     fun autoRegionCode(): Int? = currentRegionCode
 
-    fun playerRequestHeaders(): Map<String, String> = playerHeaders
+    fun playerRequestHeaders(): Map<String, String> = playerHeaders()
 
     private fun ensureAuth() {
         if (cachedPublicKey != null) return
@@ -126,6 +132,9 @@ open class LimeHdClient(context: Context) {
             Log.e(TAG, "auth failed: ${e.message}")
         }
     }
+
+    /** Ответ-отказ «сессия должна быть уникальной» (в любом регистре/форме). */
+    private fun isSessionConflict(raw: String?): Boolean = raw != null && !raw.contains("\"channels\"") && raw.contains("уникальн", ignoreCase = true)
 
     private fun createPayload(): String = LimeHdAuth.buildPayload(deviceId(), System.currentTimeMillis() / 1000L - cachedTimeOffset, cachedPublicKey ?: LimeHdAuth.FALLBACK_PUBLIC_KEY)
 

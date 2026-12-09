@@ -23,6 +23,7 @@ class LimeHdClientFlowTest {
     private class FakeClient(context: Context) : LimeHdClient(context) {
         val getResponses = mutableMapOf<String, String?>()
         var postResponse: String? = null
+        var postResponses: ArrayDeque<String>? = null
         val getUrls = mutableListOf<String>()
         val postUrls = mutableListOf<String>()
         val postBodies = mutableListOf<String>()
@@ -35,6 +36,7 @@ class LimeHdClientFlowTest {
         override fun httpPostForm(url: String, body: String): String? {
             postUrls += url
             postBodies += body
+            postResponses?.let { return it.removeFirst() }
             return postResponse
         }
     }
@@ -168,5 +170,22 @@ class LimeHdClientFlowTest {
 
         assertTrue(client.getRegions().isEmpty())
         assertNull(client.autoRegionCode())
+    }
+
+    @Test
+    fun playlistRotatesSessionWhenServerRejectsDuplicate() {
+        val prefs = AppPreferences(RuntimeEnvironment.getApplication())
+        val before = prefs.limehdSessionId
+        client.postResponses = ArrayDeque(
+            listOf(
+                """{"error":"сессия должна быть уникальной id=$before"}""",
+                playlistJson
+            )
+        )
+        val channels = client.getChannels()
+        assertEquals(2, client.postUrls.size)
+        assertEquals(2, channels.size)
+        val after = prefs.limehdSessionId
+        assertTrue("сессия должна была ротироваться", after != before)
     }
 }

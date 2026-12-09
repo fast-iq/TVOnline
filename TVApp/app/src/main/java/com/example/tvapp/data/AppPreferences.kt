@@ -150,6 +150,12 @@ class AppPreferences(private val prefs: SharedPreferences) {
             return UUID.randomUUID().toString().also { prefs.edit { putString(KEY_LIMEHD_SESSION, it) } }
         }
 
+    /**
+     * Новый id сессии по требованию сервера («сессия должна быть уникальной» —
+     * наш id уже занят живой сессией). Возвращает новый id.
+     */
+    fun rotateLimehdSession(): String = UUID.randomUUID().toString().also { prefs.edit { putString(KEY_LIMEHD_SESSION, it) } }
+
     fun programTimezoneOffset(): Int {
         val regionOffset = if (limehdRegion != 0) limehdRegionTzOffsets.firstOrNull() else null
         return regionOffset ?: timezoneOffset

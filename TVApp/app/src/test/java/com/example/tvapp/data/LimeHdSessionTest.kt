@@ -1,6 +1,7 @@
 package com.example.tvapp.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,5 +35,17 @@ class LimeHdSessionTest {
             b.playerRequestHeaders()["X-Session-ID"]
         )
         assertEquals(AppPreferences(context).limehdSessionId, a.playerRequestHeaders()["X-Session-ID"])
+    }
+
+    @Test
+    fun rotatedSessionIsReflectedInFreshHeaders() {
+        val client = LimeHdClient(context)
+        val before = client.playerRequestHeaders()["X-Session-ID"]
+        val rotated = AppPreferences(context).rotateLimehdSession()
+        val after = client.playerRequestHeaders()["X-Session-ID"]
+
+        assertNotNull(before)
+        assertNotEquals(before, after)
+        assertEquals(rotated, after)
     }
 }
