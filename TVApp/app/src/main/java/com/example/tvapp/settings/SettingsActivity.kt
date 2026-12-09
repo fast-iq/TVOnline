@@ -76,6 +76,9 @@ class SettingsActivity : BaseActivity() {
 
         setupRegionSelector()
         ensureRegionsLoaded {}
+        // Стартовый фокус — на верхнюю строку: иначе TV-фокус стартует с невидимого
+        // за сворачивающим низом экрана элемента.
+        regionButton.post { regionButton.requestFocus() }
         setupQualitySelector()
         setupLanguageSelector()
         setupThemeSelector()
@@ -107,7 +110,7 @@ class SettingsActivity : BaseActivity() {
         if (regions.isEmpty()) return
         val currentCode = regions[currentRegionIndex].first
         val labels = regions.map { (code, name) ->
-            val base = if (code == 0) getString(R.string.region_auto) else name
+            val base = if (code == 0) getString(R.string.region_auto) else regionLabel(code, name)
             if (code == currentCode) "$base ${getString(R.string.source_current)}" else base
         }
         AlertDialog.Builder(this)
@@ -218,11 +221,17 @@ class SettingsActivity : BaseActivity() {
         }
     }
 
+    /** "Имя региона (МСК+N)" — смещение часовой зоны региона относительно Москвы. */
+    private fun regionLabel(code: Int, name: String): String {
+        val offsets = limeHdRegions.firstOrNull { it.code == code }?.tzOffsets ?: emptyList()
+        val suffix = RegionLabels.moscowOffsetSuffix(offsets) ?: return name
+        return getString(R.string.region_with_offset, name, suffix)
+    }
+
     private fun displayRegionName(code: Int): String {
         if (code != 0) {
-            return limeHdRegions.firstOrNull { it.code == code }?.name
-                ?: preferences.limehdRegionName
-                ?: code.toString()
+            limeHdRegions.firstOrNull { it.code == code }?.let { return regionLabel(code, it.name) }
+            return preferences.limehdRegionName ?: code.toString()
         }
 
         val autoCode = limeHdClient.autoRegionCode()
