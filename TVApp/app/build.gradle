@@ -22,8 +22,8 @@ if (!appVersion) {
 
 // ВАЖНО: имена не должны совпадать с property у defaultConfig — внутри closure
 // правая часть резолвится owner-first и 'versionCode = versionCode' присваивал null.
-def resolvedVersionName = "1.0.25"
-def resolvedVersionCode = 10025
+def resolvedVersionName = "1.0.26"
+def resolvedVersionCode = 10026
 if (appVersion != null && appVersion) {
     def m = (appVersion =~ /v?(\d+)\.(\d+)(?:\.(\d+))?/)
     if (m.find()) {
@@ -47,6 +47,10 @@ android {
         targetSdk 36
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
+        // Android TV приставок на x86 не бывает — нативные библиотеки только ARM.
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a"
+        }
     }
 
     signingConfigs {
