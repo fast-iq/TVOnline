@@ -51,6 +51,8 @@ class TVPlayerManager(private val context: Context) {
     private var lastWorkingUrl: String? = null
     private var manualSwitch = false
     private val stallWatchdog = StallWatchdog()
+    private var playerViewRef: PlayerView? = null
+    private var callbackRef: PlayerCallback? = null
     private val bufferHealth = BufferHealth()
     private var watchdogJob: Job? = null
 
@@ -82,6 +84,8 @@ class TVPlayerManager(private val context: Context) {
     }
 
     fun initializePlayer(playerView: PlayerView, callback: PlayerCallback? = null) {
+        playerViewRef = playerView
+        callbackRef = callback
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(15000, 60000, 3000, 6000)
             .build()
@@ -180,17 +184,28 @@ class TVPlayerManager(private val context: Context) {
                 delay(WATCHDOG_TICK_MS)
                 val player = exoPlayer ?: continue
                 val channel = currentChannel
-                // 1) Залипание эфира (position стоит) — свежий URL, как раньше.
-                if (channel != null && stallWatchdog.onTick(player.isPlaying, player.currentPosition) == StallAction.RECOVER) {
-                    android.util.Log.d(TAG, "stream stalled, restarting playback")
-                    callback?.onBuffering(true)
-                    val fresh = try {
-                        channelRepository.refreshStreamUrl(channel.id)
-                    } catch (e: Exception) {
-                        null
+                // 1) Залипание эфира (position стоит): сначала свежий URL, повторное
+                // залипание сразу после восстановления — полная пересборка плеера.
+                if (channel != null) {
+                    when (stallWatchdog.onTick(player.isPlaying, player.currentPosition)) {
+                        StallAction.RECOVER -> {
+                            android.util.Log.d(TAG, "stream stalled, restarting playback")
+                            callback?.onBuffering(true)
+                            val fresh = try {
+                                channelRepository.refreshStreamUrl(channel.id)
+                            } catch (e: Exception) {
+                                null
+                            }
+                            if (fresh != null) playChannel(channel, fresh) else playChannel(channel, channel.streamUrl)
+                            continue
+                        }
+                        StallAction.REINIT -> {
+                            android.util.Log.d(TAG, "stalled again after refresh, rebuilding player")
+                            reinitializePlayer()
+                            continue
+                        }
+                        StallAction.NONE -> Unit
                     }
-                    if (fresh != null) playChannel(channel, fresh) else playChannel(channel, channel.streamUrl)
-                    continue
                 }
                 // 2) Залипание в BUFFERING: в эфире — рефетч URL, в архиве — возврат в эфир.
                 when (bufferHealth.onBufferingTick(player.playbackState == Player.STATE_BUFFERING, playingArchive)) {
@@ -230,6 +245,30 @@ class TVPlayerManager(private val context: Context) {
                 }
             }
         }
+    }
+
+    /**
+     * Пересоздание плеера «как при смене канала» (url/pending сохраняем): помогает,
+     * когда рефетч URL не разморозил поток.
+     */
+    private fun reinitializePlayer() {
+        val view = playerViewRef ?: return
+        val channel = currentChannel ?: return
+        val url = pendingUrl ?: channel.streamUrl
+        stallWatchdog.forgetRecoveries()
+        bufferHealth.reset()
+        watchdogJob?.cancel()
+        watchdogJob = null
+        mediaSession?.release()
+        mediaSession = null
+        exoPlayer?.apply {
+            stop()
+            release()
+        }
+        exoPlayer = null
+        trackSelector = null
+        initializePlayer(view, callbackRef)
+        playChannel(channel, url)
     }
 
     private fun createDataSourceFactory(): DataSource.Factory = object : DataSource.Factory {
