@@ -62,6 +62,7 @@
 
     <!-- Settings -->
     <string name="region_label">Регион:</string>
+    <string name="region_with_offset">%1$s (%2$s)</string>
     <string name="region_auto">Автоопределение</string>
     <string name="region_default_moscow">Москва</string>
     <string name="region_select_title">Выбор региона</string>

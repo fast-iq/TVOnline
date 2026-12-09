@@ -61,6 +61,7 @@
     <string name="quality_label">Video quality:</string>
     <string name="language_label">Interface language:</string>
     <string name="region_label">Region:</string>
+    <string name="region_with_offset">%1$s (%2$s)</string>
     <string name="region_auto">Auto-detect</string>
     <string name="region_default_moscow">Moscow</string>
     <string name="region_select_title">Select region</string>
