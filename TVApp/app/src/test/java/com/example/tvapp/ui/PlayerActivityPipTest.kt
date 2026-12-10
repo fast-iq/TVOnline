@@ -1,5 +1,6 @@
 package com.example.tvapp.ui
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.view.KeyEvent
@@ -40,6 +41,14 @@ class PlayerActivityPipTest {
 
     /** onCreate не вызываем: живая инициализация ExoPlayer здесь не нужна. */
     private fun activity(): PlayerActivity = Robolectric.buildActivity(PlayerActivity::class.java).get()
+
+    @Test
+    fun newIntentBeforeCreateIsIgnoredSafely() {
+        // singleTask: onNewIntent приходит в живой экземпляр; до инициализации
+        // плеера он не должен упасть (Robolectric-тесты без onCreate).
+        val activity = activity()
+        activity.handleNewIntent(Intent())
+    }
 
     @Test
     fun playerMenuOffersPipOnlyWhenAvailable() {

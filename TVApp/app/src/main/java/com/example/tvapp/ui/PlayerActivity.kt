@@ -1,6 +1,7 @@
 package com.example.tvapp.ui
 
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -104,21 +105,6 @@ class PlayerActivity : BaseActivity() {
         try {
             setContentView(R.layout.activity_player)
 
-            channelId = intent.getStringExtra("channel_id")
-            streamUrl = intent.getStringExtra("stream_url")
-            channelName = intent.getStringExtra("channel_name")
-
-            currentChannel = ChannelList.channels.find { it.id == channelId }
-
-            val archiveBase = intent.getStringExtra("archive_url").orEmpty()
-            val archiveStart = intent.getLongExtra("archive_start", 0L)
-            val archiveEnd = intent.getLongExtra("archive_end", 0L)
-            val archivePlayUrl = if (archiveBase.isNotEmpty() && archiveStart > 0L && archiveEnd > archiveStart) {
-                ArchivePlayback.buildUrl(archiveBase, archiveStart, archiveEnd)
-            } else {
-                null
-            }
-
             playerView = findViewById(R.id.playerView)
             infoText = findViewById(R.id.infoText)
             programOverlay = findViewById(R.id.programOverlay)
@@ -194,42 +180,84 @@ class PlayerActivity : BaseActivity() {
                 }
             )
 
-            if (currentChannel != null) {
-                preferences.addToWatchHistory(currentChannel!!.id)
-                infoText.text = getString(R.string.loading_channel, channelName)
-                infoText.visibility = View.VISIBLE
-                val playUrl = archivePlayUrl ?: currentChannel!!.streamUrl.ifBlank { streamUrl ?: "" }
-                val playChannel = if (archivePlayUrl != null) {
-                    currentChannel!!.copy(streamUrl = archivePlayUrl, fallbackStreamUrls = emptyList())
-                } else {
-                    currentChannel!!
-                }
-                playerManager.playChannel(playChannel, playUrl)
-                if (archivePlayUrl != null) {
-                    timeshiftFromMs = archiveStart
-                    playerManager.playingArchive = true
-                }
-                showProgramOverlay(currentChannel!!)
-            } else if (!streamUrl.isNullOrEmpty()) {
-                val url = archivePlayUrl ?: streamUrl!!
-                infoText.text = getString(R.string.loading_channel, channelName)
-                infoText.visibility = View.VISIBLE
-                val tempChannel = Channel(
-                    id = channelId ?: "unknown",
-                    name = channelName ?: getString(R.string.unknown_channel),
-                    logoUrl = "",
-                    streamUrl = url
-                )
-                currentChannel = tempChannel
-                playerManager.playChannel(tempChannel, url)
-            } else {
-                infoText.text = getString(R.string.no_stream_url)
-                infoText.visibility = View.VISIBLE
-            }
+            startFromIntent()
         } catch (e: Exception) {
             android.util.Log.e("PlayerActivity", "Crash in onCreate", e)
             Toast.makeText(this, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
             finish()
+        }
+    }
+
+    /**
+     * singleTask: повторный запуск (выбор канала с главного экрана во время PiP)
+     * приходит сюда. Переигрываем канал в том же плеере: второй экземпляр активности
+     * открыл бы второй поток на ту же LimeHD-сессию — сервер отвечает
+     * «сессия должна быть уникальной».
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleNewIntent(intent)
+    }
+
+    /** internal-обёртка protected-хука — для тестов. */
+    internal fun handleNewIntent(intent: Intent) {
+        setIntent(intent)
+        if (::playerManager.isInitialized) {
+            startFromIntent()
+        }
+    }
+
+    /** Разбор extras и старт воспроизведения; вызывается из onCreate и onNewIntent. */
+    private fun startFromIntent() {
+        channelId = intent.getStringExtra("channel_id")
+        streamUrl = intent.getStringExtra("stream_url")
+        channelName = intent.getStringExtra("channel_name")
+
+        currentChannel = ChannelList.channels.find { it.id == channelId }
+
+        val archiveBase = intent.getStringExtra("archive_url").orEmpty()
+        val archiveStart = intent.getLongExtra("archive_start", 0L)
+        val archiveEnd = intent.getLongExtra("archive_end", 0L)
+        val archivePlayUrl = if (archiveBase.isNotEmpty() && archiveStart > 0L && archiveEnd > archiveStart) {
+            ArchivePlayback.buildUrl(archiveBase, archiveStart, archiveEnd)
+        } else {
+            null
+        }
+
+        timeshiftFromMs = null
+        playerManager.playingArchive = false
+
+        if (currentChannel != null) {
+            preferences.addToWatchHistory(currentChannel!!.id)
+            infoText.text = getString(R.string.loading_channel, channelName)
+            infoText.visibility = View.VISIBLE
+            val playUrl = archivePlayUrl ?: currentChannel!!.streamUrl.ifBlank { streamUrl ?: "" }
+            val playChannel = if (archivePlayUrl != null) {
+                currentChannel!!.copy(streamUrl = archivePlayUrl, fallbackStreamUrls = emptyList())
+            } else {
+                currentChannel!!
+            }
+            playerManager.playChannel(playChannel, playUrl)
+            if (archivePlayUrl != null) {
+                timeshiftFromMs = archiveStart
+                playerManager.playingArchive = true
+            }
+            showProgramOverlay(currentChannel!!)
+        } else if (!streamUrl.isNullOrEmpty()) {
+            val url = archivePlayUrl ?: streamUrl!!
+            infoText.text = getString(R.string.loading_channel, channelName)
+            infoText.visibility = View.VISIBLE
+            val tempChannel = Channel(
+                id = channelId ?: "unknown",
+                name = channelName ?: getString(R.string.unknown_channel),
+                logoUrl = "",
+                streamUrl = url
+            )
+            currentChannel = tempChannel
+            playerManager.playChannel(tempChannel, url)
+        } else {
+            infoText.text = getString(R.string.no_stream_url)
+            infoText.visibility = View.VISIBLE
         }
     }
 
