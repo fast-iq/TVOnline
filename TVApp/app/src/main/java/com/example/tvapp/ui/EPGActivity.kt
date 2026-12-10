@@ -44,6 +44,21 @@ class EPGActivity : BaseActivity() {
         private const val MARK_CHECK_INTERVAL_MS = 5_000L
         private const val MARK_NOTIFY_AHEAD_MS = 60_000L
         private const val FULL_DAY_MINUTES = 1440
+
+        /**
+         * Цель курсора влево/вправо по строке канала; null — идти некуда.
+         * Если текущая передача в списке не найдена (данные обновились), цепляемся за ближайшую.
+         */
+        internal fun horizontalTarget(list: List<Program>, current: Program, back: Boolean): Program? {
+            val currentIndex = list.indexOfFirst { it.startTime == current.startTime && it.endTime == current.endTime }
+            if (currentIndex < 0) {
+                return list.minByOrNull { kotlin.math.abs(it.startTime - current.startTime) }
+            }
+            return list.getOrNull(currentIndex + if (back) -1 else 1)
+        }
+
+        /** Передача строки канала, накрывающая время курсора; если такой нет — последняя. */
+        internal fun verticalTarget(list: List<Program>, time: Long): Program? = list.firstOrNull { it.endTime > time } ?: list.lastOrNull()
     }
 
     private lateinit var currentTimeText: TextView
@@ -60,8 +75,8 @@ class EPGActivity : BaseActivity() {
     private lateinit var labelAdapter: EpgLabelAdapter
     private var accumulatedPrograms: Map<String, List<Program>> = emptyMap()
 
-    private var cursorChannel: Channel? = null
-    private var cursorProgram: Program? = null
+    internal var cursorChannel: Channel? = null
+    internal var cursorProgram: Program? = null
     private val marks by lazy { EpgMarks(preferences, notifyAheadMs = MARK_NOTIFY_AHEAD_MS) }
     private var promptShowing = false
 
@@ -90,14 +105,16 @@ class EPGActivity : BaseActivity() {
         timeScaleContainer = findViewById(R.id.timeScaleContainer)
         labelsList = findViewById(R.id.epgLabelsList)
         rowsList = findViewById(R.id.epgRowsList)
+        epgHorizontalScroll = findViewById(R.id.epgHorizontalScroll)
+        timeScaleScroll = findViewById(R.id.timeScaleScroll)
         // Контейнеры не должны перехватывать D-pad: иначе HorizontalScrollView съедает
         // влево/вправо (прокрутка вместо курсора) и RecyclerView — вверх/вниз.
-        epgHorizontalScroll = findViewById(R.id.epgHorizontalScroll)
-        for (v in listOf<ViewGroup>(labelsList, rowsList, epgHorizontalScroll)) {
+        // timeScaleScroll обязателен: его прокрутка синхронизирована с сеткой, и
+        // «уехавшая шкала времени» выглядит как прокрутка всего расписания.
+        for (v in listOf<ViewGroup>(labelsList, rowsList, epgHorizontalScroll, timeScaleScroll)) {
             v.isFocusable = false
             v.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
-        timeScaleScroll = findViewById(R.id.timeScaleScroll)
 
         setupScrollSync()
         updateCurrentTimeDisplay()
@@ -372,24 +389,15 @@ class EPGActivity : BaseActivity() {
         val targetIndex = currentIndex + delta
         if (currentIndex < 0 || targetIndex !in channels.indices) return
         val targetChannel = channels[targetIndex]
-        val list = visiblePrograms(targetChannel.id)
-        val targetProgram = list.firstOrNull { it.endTime > time } ?: list.lastOrNull() ?: return
+        val targetProgram = verticalTarget(visiblePrograms(targetChannel.id), time) ?: return
         moveCursor(targetChannel, targetProgram)
     }
 
     private fun moveCursorHorizontal(back: Boolean) {
         val channel = cursorChannel ?: return
         val program = cursorProgram ?: return
-        val list = visiblePrograms(channel.id)
-        val currentIndex = list.indexOfFirst { it.startTime == program.startTime && it.endTime == program.endTime }
-        if (currentIndex < 0) {
-            val nearest = list.minByOrNull { kotlin.math.abs(it.startTime - program.startTime) } ?: return
-            moveCursor(channel, nearest)
-            return
-        }
-        val targetIndex = currentIndex + if (back) -1 else 1
-        if (targetIndex !in list.indices) return
-        moveCursor(channel, list[targetIndex])
+        val target = horizontalTarget(visiblePrograms(channel.id), program, back) ?: return
+        moveCursor(channel, target)
     }
 
     private fun moveCursor(channel: Channel, program: Program) {
@@ -530,11 +538,18 @@ class EPGActivity : BaseActivity() {
         startActivity(PlayerLaunch.forChannel(this, channel))
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = when (keyCode) {
-        KeyEvent.KEYCODE_BACK -> {
-            finish()
-            true
-        }
+    /**
+     * Курсорные клавиши перехватываются в dispatchKeyEvent, а не в onKeyDown: на TV-приставке
+     * любой получивший фокус контейнер съедает LEFT/RIGHT как прокрутку раньше, чем ключ дойдёт
+     * до onKeyDown активности (пользователь: «скролл идёт, курсор стоит»). dispatchKeyEvent
+     * видит клавишу до обработки деревом view нашего окна; диалоги — отдельные окна, их не затрагивает.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && handleCursorKey(event.keyCode)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun handleCursorKey(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
             activateCursor()
             true
@@ -561,6 +576,14 @@ class EPGActivity : BaseActivity() {
         }
         KeyEvent.KEYCODE_INFO -> {
             showProgramSearchDialog()
+            true
+        }
+        else -> false
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_BACK -> {
+            finish()
             true
         }
         else -> super.onKeyDown(keyCode, event)
